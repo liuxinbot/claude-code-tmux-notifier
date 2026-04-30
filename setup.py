@@ -116,12 +116,13 @@ def install_cli():
     # Try symlink to /usr/local/bin
     target = "/usr/local/bin/claude-tmux-notify"
     try:
-        if os.path.exists(target):
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        if os.path.exists(target) or os.path.islink(target):
             os.remove(target)
         os.symlink(cli_script, target)
         print(f"  ✓ claude-tmux-notify linked to {target}")
         return
-    except PermissionError:
+    except (PermissionError, OSError):
         pass
 
     # Fallback: suggest alias
