@@ -1,0 +1,86 @@
+#!/bin/bash
+# claude-tmux-notify — Manage per-session notifications for Claude Code.
+# Default: notifications are OFF. Only enabled sessions get popups.
+#
+# Usage:
+#   claude-tmux-notify on [session-name]     Enable (auto-detects in tmux)
+#   claude-tmux-notify off [session-name]    Disable (auto-detects in tmux)
+#   claude-tmux-notify off-all               Disable all
+#   claude-tmux-notify list                  Show status
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+ENABLED_DIR="$HOME/.claude/notify-enabled"
+
+auto_detect_session() {
+    if [ -n "$TMUX" ]; then
+        tmux display-message -p '#{session_name}' 2>/dev/null && return
+    fi
+    echo ""
+}
+
+resolve_name() {
+    if [ -n "$1" ]; then
+        echo "$1"
+    else
+        auto_detect_session
+    fi
+}
+
+case "${1:-help}" in
+    on|enable)
+        name=$(resolve_name "$2")
+        if [ -z "$name" ]; then
+            echo "Not in tmux. Please specify a session name:"
+            echo ""
+            tmux ls -F "  #{session_name}" 2>/dev/null || echo "  (no tmux sessions)"
+            exit 1
+        fi
+        mkdir -p "$ENABLED_DIR"
+        touch "$ENABLED_DIR/$name"
+        echo "✓ Notifications ON: $name"
+        ;;
+    off|disable)
+        name=$(resolve_name "$2")
+        if [ -z "$name" ]; then
+            echo "Not in tmux. Please specify a session name:"
+            echo ""
+            echo "Currently enabled:"
+            ls "$ENABLED_DIR" 2>/dev/null | sed 's/^/  /' || echo "  (none)"
+            exit 1
+        fi
+        rm -f "$ENABLED_DIR/$name"
+        echo "✗ Notifications OFF: $name"
+        ;;
+    off-all|disable-all)
+        rm -rf "$ENABLED_DIR"
+        echo "All notifications OFF"
+        ;;
+    list|ls|status)
+        echo "Enabled sessions (will get popups):"
+        if [ -d "$ENABLED_DIR" ] && [ "$(ls -A "$ENABLED_DIR" 2>/dev/null)" ]; then
+            ls "$ENABLED_DIR" | sed 's/^/  ✓ /'
+        else
+            echo "  (none)"
+        fi
+        echo ""
+        echo "All tmux sessions:"
+        if tmux ls -F "  #{session_name}" 2>/dev/null; then
+            :
+        else
+            echo "  (no tmux sessions)"
+        fi
+        ;;
+    *)
+        echo "Claude Code Tmux Notifier — Session Manager"
+        echo ""
+        echo "Default: notifications are OFF"
+        echo ""
+        echo "Usage:"
+        echo "  claude-tmux-notify on [name]     Enable popups (auto-detects in tmux)"
+        echo "  claude-tmux-notify off [name]    Disable popups (auto-detects in tmux)"
+        echo "  claude-tmux-notify off-all       Disable all"
+        echo "  claude-tmux-notify list          Show status"
+        echo ""
+        echo "Tip: Click 'Mute' on the notification dialog to disable a session."
+        ;;
+esac
